@@ -1628,11 +1628,11 @@ function loanInterestAtMonth(loan, ym) {
     if (!tl.length)
         return 0;
     const startMonth = tl[0].month;
-    if (ym <= startMonth)
+      if (ym < startMonth)
         return 0;
     if (loan.taxaMensal && loan.parcelas && Number(loan.parcelas) > 0) {
         const n = Number(loan.parcelas);
-        const idx = ym - startMonth - 1;
+            const idx = ym - startMonth;
         if (idx < 0 || idx >= n)
             return 0;
         const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
