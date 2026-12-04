@@ -436,91 +436,162 @@ function borrowerJuros(b) { return b.loans.reduce((s, l) => s + (isCounted(l.sta
 function borrowerRecebido(b, currentMonth, currentDay) { return b.loans.reduce((s, l) => s + loanInterestProjection(l, currentMonth, currentDay).total, 0); }
 function borrowerHasAtraso(b) { return b.atrasado || b.loans.some(l => l.status === 'atrasado'); }
 const initialData = [
-    { id: 'b1', name: 'Negão da água', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 5, vencimento: '', alarmeAtivo: false, atrasado: true, atrasadoDesde: '05/07', observacoes: '', loans: [
-            { id: 'l1', principal: 5000, interest: 300, date: '05/02', status: 'atrasado', pagoAteMes: 6, note: 'Pagou até 05/06. Atrasado desde 05/07, não pagou mais.' },
-        ] },
-    { id: 'b2', name: 'Wellington', tag: 'sadia', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 17, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 10000, interest: 800, date: '17/02', status: 'ativo', note: '2 empréstimos consolidados: 5.000 (17/02) + 5.000 (10/06). Taxa atual: 8% sobre os 10.000.',
-                history: [
-                    { date: '17/02', principal: 5000, interest: 500, label: '1º empréstimo — pagou 10% até 17/06' },
-                    { date: '10/06', principal: 10000, interest: 1000, label: 'Pegou mais 5.000 (total 10.000) — ainda pagando 10% sobre os 5.000 antigos até 17/06', noInterestChange: true },
-                    { date: '17/07', principal: 10000, interest: 800, label: 'Taxa dos 10.000 consolidada em 8%, a partir de 17/07' },
-                ] },
-        ] },
-    { id: 'b3', name: 'Daí', tag: 'funcionária', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 15, vencimento: '', alarmeAtivo: false, atrasado: true, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 2000, interest: 120, date: '15/03', status: 'atrasado', note: 'Não pagou nenhuma parcela do juro nem o empréstimo.' },
-        ] },
-    { id: 'b4', name: 'Eduardo', tag: 'pintor', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 11, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 2000, interest: 120, date: '11/04', status: 'ativo', note: '' },
-        ] },
-    { id: 'b5', name: 'Lili', tag: 'perfume', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 12, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 1000, interest: 60, date: '12/08', status: 'ativo', note: '' },
-        ] },
-    { id: 'b6', name: 'Joyce', tag: 'pijama', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 22, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 500, interest: 50, date: '02/05', status: 'ativo', note: '' },
-            { id: 'l2', principal: 1000, interest: 100, date: '22/05', status: 'ativo', note: '' },
-            { id: 'l3', principal: 1000, interest: 100, date: '22/08', status: 'ativo', note: '' },
-        ] },
-    { id: 'b7', name: 'Amiga da Joyce', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 1000, interest: 100, date: '03/07', status: 'ativo', note: '' },
-        ] },
-    { id: 'b8', name: 'Bea', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 17, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 1000, interest: 100, date: '17/06', status: 'ativo', note: 'Empréstimo único de 1.500; quitou 500 em 17/07 e ficou devendo 1.000.',
-                history: [
-                    { date: '17/06', principal: 1500, interest: 150, label: 'Empréstimo original' },
-                    { date: '17/07', principal: 1000, interest: 100, effectiveDate: '17/08', label: 'Quitou 500 em 17/07 (pagou o juro de 150 sobre os 1.500 nesse dia); passa a pagar 100 a partir de 17/08' },
-                ] },
-        ] },
-    { id: 'b9', name: 'Gerente Bea', tag: 'gerente', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 13, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 5000, interest: 500, date: '02/05', status: 'encerrado', closedDate: '02/06', note: '' },
-            { id: 'l2', principal: 4000, interest: 400, date: '13/05', status: 'ativo', note: '' },
-            { id: 'l3', principal: 6000, interest: 600, date: '22/08', status: 'ativo', note: '' },
-        ] },
-    { id: 'b10', name: 'Danilo', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Melhor dia para receber: dia 20', loans: [
-            { id: 'l1', principal: 10000, interest: 400, date: '14/05', status: 'ativo', note: '' },
-            { id: 'l2', principal: 500, interest: 100, date: '08/08', status: 'ativo', note: 'Será quitado no dia 20.' },
-        ] },
-    { id: 'b11', name: 'Barros', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Melhor dia para receber: dia 20', loans: [
-            { id: 'l1', principal: 11000, interest: 660, date: '14/05', status: 'ativo', note: '' },
-            { id: 'l2', principal: 25000, interest: 1500, date: '13/08', status: 'ativo', note: '' },
-        ] },
-    { id: 'b12', name: 'Sobrinho do Barros', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 15000, interest: 1500, date: '20/06', status: 'ativo', note: '' },
-        ] },
-    { id: 'b13', name: 'Funcionária do sobrinho do Barros', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 25, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 3000, interest: 300, date: '25/07', status: 'ativo', note: '' },
-        ] },
-    { id: 'b14', name: 'Felipe', tag: 'nana', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 8, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 1000, interest: 100, date: '13/06', status: 'ativo', note: '' },
-            { id: 'l2', principal: 500, interest: 50, date: '27/06', status: 'ativo', note: '' },
-            { id: 'l3', principal: 1000, interest: 100, date: '01/07', status: 'ativo', note: '' },
-            { id: 'l4', principal: 1000, interest: 100, date: '17/07', status: 'ativo', note: '' },
-            { id: 'l5', principal: 1000, interest: 100, date: '25/07', status: 'ativo', note: '' },
-            { id: 'l6', principal: 500, interest: 50, date: '02/08', status: 'ativo', note: '' },
-            { id: 'l7', principal: 500, interest: 50, date: '08/08', status: 'ativo', note: '' },
-        ] },
-    { id: 'b15', name: 'Bigode', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 21, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Paga todo o juro (soma dos empréstimos) no dia fixo 21.', loans: [
-            { id: 'l1', principal: 2000, interest: 200, date: '13/06', status: 'ativo', note: '' },
-            { id: 'l2', principal: 3000, interest: 300, date: '20/06', status: 'ativo', note: '' },
-            { id: 'l3', principal: 1000, interest: 100, date: '27/06', status: 'ativo', note: '' },
-            { id: 'l4', principal: 500, interest: 50, date: '04/07', status: 'ativo', note: '' },
-            { id: 'l5', principal: 500, interest: 50, date: '11/07', status: 'ativo', note: '' },
-            { id: 'l6', principal: 3500, interest: 350, date: '15/07', status: 'ativo', note: '' },
-            { id: 'l7', principal: 500, interest: 50, date: '22/07', status: 'ativo', note: '' },
-            { id: 'l8', principal: 1000, interest: 100, date: '15/08', status: 'ativo', note: '' },
-            { id: 'l9', principal: 1000, interest: 100, date: '09/09', status: 'ativo', note: 'Pagamento fixo entra na conta do dia 21 — primeiro juro cobrado mês que vem (21/10).' },
-        ] },
-    { id: 'b16', name: 'Larissa', tag: 'sacolé feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 25, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 1000, interest: 100, date: '25/07', status: 'ativo', note: '' },
-            { id: 'l2', principal: 1000, interest: 100, date: '30/07', status: 'ativo', note: '' },
-        ] },
-    { id: 'b17', name: 'Marcos', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 19, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 3000, interest: 180, date: '19/08', status: 'ativo', note: '' },
-            { id: 'l2', principal: 2000, interest: 120, date: '05/09', status: 'ativo', note: 'Ainda não venceu nenhum pagamento deste empréstimo.' },
-        ] },
-    { id: 'b18', name: 'Pedro', tag: 'amigo da Joyce', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 9, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-            { id: 'l1', principal: 600, interest: 60, date: '09/09', status: 'ativo', note: 'Primeiro juro a receber mês que vem, dia 09.' },
-        ] },
+  { id: 'b1', name: 'Negão da água', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 5, vencimento: '', alarmeAtivo: false, atrasado: true, atrasadoDesde: '05/07/2026', observacoes: '', loans: [
+    { id: 'l1', principal: 5000, interest: 300, date: '05/02/2026', status: 'atrasado', pagoAteMes: 6, note: 'Pagou até 05/06/2026. Atrasado desde 05/07/2026, não pagou mais.' },
+  ] },
+  { id: 'b2', name: 'Wellington', tag: 'sadia', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 17, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 10000, interest: 800, date: '17/02/2026', status: 'ativo', note: '2 empréstimos consolidados: 5.000 (17/02/2026) + 5.000 (10/06/2026). Taxa atual: 8% sobre os 10.000.',
+      history: [
+        { date: '17/02/2026', principal: 5000, interest: 500, label: '1º empréstimo — pagou 10% até 17/06/2026' },
+        { date: '10/06/2026', principal: 10000, interest: 1000, label: 'Pegou mais 5.000 (total 10.000) — ainda pagando 10% sobre os 5.000 antigos até 17/06/2026', noInterestChange: true },
+        { date: '17/07/2026', principal: 10000, interest: 800, label: 'Taxa dos 10.000 consolidada em 8%, a partir de 17/07/2026' },
+      ]
+    },
+  ] },
+  { id: 'b3', name: 'Daí', tag: 'funcionária', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 15, vencimento: '', alarmeAtivo: false, atrasado: true, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 120, date: '15/03/2026', status: 'atrasado', note: 'Não pagou nenhuma parcela do juro nem o empréstimo.' },
+  ] },
+  { id: 'b4', name: 'Eduardo', tag: 'pintor', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 11, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 120, date: '11/04/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 1000, interest: 60, date: '09/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b5', name: 'Lili', tag: 'perfume', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 12, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 60, date: '12/08/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 2000, interest: 120, date: '23/09/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b6', name: 'Joyce', tag: 'pijama', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 22, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 500, interest: 50, date: '02/05/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 1000, interest: 100, date: '22/05/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 1000, interest: 100, date: '22/08/2026', status: 'ativo', note: '' },
+    { id: 'l4', principal: 2000, interest: 100, date: '25/10/2026', status: 'encerrado', closedDate: '25/10/2026', note: '' },
+    { id: 'l5', principal: 2000, interest: 100, date: '25/11/2026', status: 'ativo', note: 'Juro de 100 por 15 dias.' },
+  ] },
+  { id: 'b7', name: 'Amiga da Joyce', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '03/07/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b8', name: 'Pedro', tag: 'amigo da Joyce', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 9, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 600, interest: 60, date: '09/09/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b9', name: 'Bea', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 17, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '17/06/2026', status: 'ativo', note: 'Empréstimo único de 1.500; quitou 500 em 17/07/2026 e ficou devendo 1.000.',
+      history: [
+        { date: '17/06/2026', principal: 1500, interest: 150, label: 'Empréstimo original' },
+        { date: '17/07/2026', principal: 1000, interest: 100, effectiveDate: '17/08/2026', label: 'Quitou 500 em 17/07/2026 (pagou o juro de 150 sobre os 1.500 nesse dia); passa a pagar 100 a partir de 17/08/2026' },
+      ]
+    },
+  ] },
+  { id: 'b10', name: 'Gerente Bea', tag: 'gerente', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 13, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 5000, interest: 500, date: '02/05/2026', status: 'encerrado', closedDate: '02/06/2026', note: '' },
+    { id: 'l2', principal: 4000, interest: 400, date: '13/05/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 6000, interest: 600, date: '22/08/2026', status: 'ativo', note: '' },
+    { id: 'l4', principal: 3000, interest: 300, date: '01/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b11', name: 'Danilo', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Melhor dia para receber: dia 20', loans: [
+    { id: 'l1', principal: 10000, interest: 400, date: '14/05/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 500, interest: 100, date: '08/08/2026', status: 'encerrado', closedDate: '08/08/2026', note: '' },
+    { id: 'l3', principal: 15000, interest: 600, date: '22/09/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b12', name: 'Barros', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Melhor dia para receber: dia 20', loans: [
+    { id: 'l1', principal: 11000, interest: 660, date: '14/05/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 25000, interest: 1500, date: '13/08/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b13', name: 'Sobrinho do Barros', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 15000, interest: 1500, date: '20/06/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b14', name: 'Funcionária do sobrinho do Barros', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 25, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 3000, interest: 300, date: '25/07/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b15', name: 'Felipe', tag: 'nana', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 8, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros de 10% ao mês.', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '13/06/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 500, interest: 50, date: '27/06/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 1000, interest: 100, date: '01/07/2026', status: 'ativo', note: '' },
+    { id: 'l4', principal: 1000, interest: 100, date: '17/07/2026', status: 'ativo', note: '' },
+    { id: 'l5', principal: 1000, interest: 100, date: '25/07/2026', status: 'ativo', note: '' },
+    { id: 'l6', principal: 500, interest: 50, date: '02/08/2026', status: 'ativo', note: '' },
+    { id: 'l7', principal: 500, interest: 50, date: '08/08/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b16', name: 'Bigode', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 1, diaFixo: true, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Paga todo o juro (soma dos empréstimos) no dia fixo 01.', loans: [
+    { id: 'l1', principal: 2000, interest: 200, date: '13/06/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 3000, interest: 300, date: '20/06/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 1000, interest: 100, date: '27/06/2026', status: 'ativo', note: '' },
+    { id: 'l4', principal: 500, interest: 50, date: '04/07/2026', status: 'ativo', note: '' },
+    { id: 'l5', principal: 500, interest: 50, date: '11/07/2026', status: 'ativo', note: '' },
+    { id: 'l6', principal: 3500, interest: 350, date: '15/07/2026', status: 'ativo', note: '' },
+    { id: 'l7', principal: 500, interest: 50, date: '22/07/2026', status: 'ativo', note: '' },
+    { id: 'l8', principal: 1000, interest: 100, date: '15/08/2026', status: 'ativo', note: '' },
+    { id: 'l9', principal: 1000, interest: 100, date: '09/09/2026', status: 'ativo', note: 'Pagamento fixo entra na conta do dia 01 — primeiro juro cobrado mês que vem (01/10/2026).' },
+  ] },
+  { id: 'b17', name: 'Larissa', tag: 'sacolé feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 25, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '25/07/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 1000, interest: 100, date: '30/07/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b18', name: 'Marcos', tag: 'segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 19, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 3000, interest: 180, date: '19/08/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 2000, interest: 120, date: '05/09/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 1000, interest: 100, date: '07/11/2026', status: 'ativo', note: 'Amigo Márcio Duarte' },
+    { id: 'l4', principal: 1500, interest: 150, date: '25/11/2026', status: 'ativo', note: 'Amigo Natanael dos Santos' },
+  ] },
+  { id: 'b19', name: 'Leandro', tag: 'kv', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '16/09/2026', status: 'encerrado', closedDate: '16/09/2026', note: '' },
+    { id: 'l2', principal: 5000, interest: 500, date: '03/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b20', name: 'Jonathan', tag: 'bocão segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 26, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.095.' },
+  ] },
+  { id: 'b21', name: 'Marquinhos', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros: metade no dia 5 e outra metade no dia 20.', loans: [
+    { id: 'l1', principal: 500, interest: 50, date: '03/10/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 1000, interest: 100, date: '17/10/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 1000, interest: 100, date: '14/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b22', name: 'Ezequiel', tag: 'feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2500, interest: 250, date: '03/10/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 500, interest: 50, date: '17/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b23', name: 'Débora', tag: 'filha Marquinhos segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 24, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 200, date: '24/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b24', name: 'Sueli', tag: 'Edinho Silvana', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 31, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Melhor dia 5 ou 10.', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '31/10/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b25', name: 'Daniel', tag: 'infantil feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 31, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 23000, interest: 920, date: '31/10/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 9000, interest: 360, date: '01/11/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 18000, interest: 720, date: '03/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b26', name: 'Filho Daniel', tag: 'infantil feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 5, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 10000, interest: 400, date: '05/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b27', name: 'Rodrigo Oliveira', tag: 'Uber Feirão Amigo Tubarão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 4, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 200, date: '04/11/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, note: 'Parcelado em 4x de R$ 630,94. Saldo R$ 2.000.' },
+  ] },
+  { id: 'b28', name: 'Eliane', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 14, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1500, interest: 150, date: '14/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b29', name: 'Daiane Alves Teixeira', tag: 'Espaço 21', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 18, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 2000, interest: 200, date: '18/11/2026', status: 'ativo', note: '' },
+    { id: 'l2', principal: 2000, interest: 200, date: '20/11/2026', status: 'ativo', note: '' },
+    { id: 'l3', principal: 2000, interest: 200, date: '25/11/2026', status: 'ativo', note: 'Mãe Guiomar' },
+    { id: 'l4', principal: 6000, interest: 600, date: '27/11/2026', status: 'ativo', note: 'Marido Rodrigo' },
+    { id: 'l5', principal: 2000, interest: 200, date: '02/12/2026', status: 'ativo', note: 'Marido Rodrigo' },
+  ] },
+  { id: 'b30', name: 'Teresa', tag: 'sacolé', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 18, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '18/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b31', name: 'Karinne', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '20/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b32', name: 'Tubarão Bruno', tag: 'uber feirão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 30, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Pessoa separada.', loans: [
+    { id: 'l1', principal: 800, interest: 80, date: '30/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b33', name: 'Silvana', tag: 'Edinho lanchonete', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 30, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Pessoa separada de Sueli.', loans: [
+    { id: 'l1', principal: 1000, interest: 100, date: '30/11/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b34', name: 'Grenda', tag: 'brum', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 1, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 600, interest: 60, date: '01/12/2026', status: 'ativo', note: '' },
+  ] },
+  { id: 'b35', name: 'André de Souza', tag: 'propagandista', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 2, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+    { id: 'l1', principal: 200, interest: 30, date: '02/12/2026', status: 'ativo', note: '15% ao mês.' },
+  ] },
 ];
 function normalizeLoan(l) {
     return {
