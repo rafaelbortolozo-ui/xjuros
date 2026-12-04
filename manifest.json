@@ -1,7 +1,7 @@
 {
   "name": "X juros",
   "short_name": "X juros",
-  "start_url": "./x-juros.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#EEF6F1",
   "theme_color": "#0B2E29",
