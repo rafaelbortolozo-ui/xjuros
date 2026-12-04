@@ -162,7 +162,7 @@ function parseDay(d) {
 }
 function uid() { return Math.random().toString(36).slice(2, 10); }
 function formatBRL(n) { return (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }); }
-function formatBRL2(n) { return (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function formatBRL2(n) { return (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }); } function anoDeData(s) { if (!s) return new Date().getFullYear(); var str = String(s).trim(); var p = str.split('/'); if (p.length === 3) return Number(p[2]) || new Date().getFullYear(); var iso = str.split('-'); if (iso.length === 3 && iso[0].length === 4) return Number(iso[0]) || new Date().getFullYear(); return new Date().getFullYear(); } function exibirData(s, ano) { if (!s) return '—'; var str = String(s).trim(); var p = str.split('/'); if (p.length === 3) return str; if (p.length === 2) return p[0] + '/' + p[1] + '/' + (ano || new Date().getFullYear()); var iso = str.split('-'); if (iso.length === 3 && iso[0].length === 4) return iso[2] + '/' + iso[1] + '/' + iso[0]; return str; } function anoPagoAte(l) { var ano = anoDeData(l.date); var inicio = parseMonth(l.date); if (inicio != null && l.pagoAteMes !== '' && l.pagoAteMes != null && Number(l.pagoAteMes) < inicio) return ano + 1; return ano; }
 function isCounted(status) { return status === 'ativo' || status === 'atrasado'; }
 function loanStillOwed(l, currentMonth) {
     if (!isCounted(l.status))
@@ -214,7 +214,7 @@ function installmentsElapsedSimple(loan, month) {
         raw = Math.min(raw, pm - startMonth);
     }
     const n = Number(loan.parcelas) || Infinity;
-    return Math.max(0, Math.min(raw, n));
+    var kk = Math.max(0, Math.min(raw, n)); if (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') return Math.min(kk, Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0)); return kk;
 }
 function currentOutstanding(loan, currentMonth) {
     if (!isCounted(loan.status))
@@ -301,7 +301,7 @@ function loanInterestProjection(loan, currentMonth, currentDay) {
         for (let m = startMonth + 1; m <= endMonth; m++) {
             if (loan.status === 'ativo' && m === currentMonth && currentDay != null && currentDay < dueDay)
                 continue;
-            if (k >= n)
+            if (k >= installmentsElapsedSimple(loan, currentMonth))
                 break;
             const interest = sched[k].interest;
             perMonth.push({ month: m, valor: interest });
@@ -536,7 +536,7 @@ const initialData = [
     { id: 'l2', principal: 5000, interest: 500, date: '03/10/2026', status: 'ativo', note: '' },
   ] },
   { id: 'b20', name: 'Jonathan', tag: 'bocão segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 26, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-    { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.095.' },
+    { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, parcelasPagas: 2, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.095.' },
   ] },
   { id: 'b21', name: 'Marquinhos', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros: metade no dia 5 e outra metade no dia 20.', loans: [
     { id: 'l1', principal: 500, interest: 50, date: '03/10/2026', status: 'ativo', note: '' },
@@ -562,7 +562,7 @@ const initialData = [
     { id: 'l1', principal: 10000, interest: 400, date: '05/11/2026', status: 'ativo', note: '' },
   ] },
   { id: 'b27', name: 'Rodrigo Oliveira', tag: 'Uber Feirão Amigo Tubarão', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 4, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-    { id: 'l1', principal: 2000, interest: 200, date: '04/11/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, note: 'Parcelado em 4x de R$ 630,94. Saldo R$ 2.000.' },
+    { id: 'l1', principal: 2000, interest: 200, date: '04/11/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, parcelasPagas: 0, note: 'Parcelado em 4x de R$ 630,94. Saldo R$ 2.000.' },
   ] },
   { id: 'b28', name: 'Eliane', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 14, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
     { id: 'l1', principal: 1500, interest: 150, date: '14/11/2026', status: 'ativo', note: '' },
@@ -598,7 +598,7 @@ function normalizeLoan(l) {
         id: l.id || uid(), principal: Number(l.principal) || 0, interest: Number(l.interest) || 0,
         date: l.date || '', status: l.status || 'ativo', note: l.note || '', closedDate: l.closedDate || '',
         pagoAteMes: l.pagoAteMes !== undefined ? l.pagoAteMes : '', history: l.history || null,
-        parcelas: l.parcelas || '', parcelaValor: l.parcelaValor || '', taxaMensal: l.taxaMensal || '',
+        parcelas: l.parcelas || '', parcelaValor: l.parcelaValor || '', taxaMensal: l.taxaMensal || '', parcelasPagas: l.parcelasPagas !== undefined ? l.parcelasPagas : '',
     };
 }
 function normalizeBorrower(b) {
@@ -726,7 +726,7 @@ function XJuros() {
         return acc;
     }, { capital: 0, juros: 0, recebido: 0 });
     const rentabilidade = totals.capital > 0 ? (totals.juros / totals.capital) * 100 : 0;
-    const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
+    const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1; const nextMonthYear = currentMonth === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear();
     const previstoProxMes = nextMonthProjection(borrowers, nextMonth);
     const atrasadosCount = borrowers.filter(borrowerHasAtraso).length;
     const ativosCount = borrowers.filter(b => borrowerActive(b, currentMonth) > 0).length;
@@ -796,7 +796,7 @@ function XJuros() {
                     React.createElement("div", { className: "text-right" },
                         React.createElement("span", { className: "text-xs", style: { color: '#9FD9C4' } },
                             "Prev. ",
-                            MESES[nextMonth]),
+                            MESES[nextMonth], "/", nextMonthYear),
                         React.createElement("div", { className: "text-xl font-semibold tab", style: { color: '#D8C77A' } }, formatBRL(previstoProxMes))))),
             React.createElement("div", { className: "grid grid-cols-2 gap-3 mb-3" },
                 React.createElement(SummaryTile, { icon: React.createElement(Percent, { size: 16 }), label: "Taxa m\u00E9dia cobrada", value: rentabilidade.toFixed(2).replace('.', ',') + '% a.m.' }),
@@ -839,7 +839,7 @@ function XJuros() {
                             React.createElement(Bar, { dataKey: "valor", fill: C.teal, radius: [0, 3, 3, 0] })))))),
                 chartTab === 'quitados' && (quitacoes.length === 0 ? React.createElement("p", { className: "text-sm text-center py-4", style: { color: C.textMuted } }, "Ningu\u00E9m quitou um empr\u00E9stimo ainda.") : (React.createElement(React.Fragment, null,
                     React.createElement(ResponsiveContainer, { width: "100%", height: Math.max(150, quitacoes.length * 40) },
-                        React.createElement(BarChart, { data: quitacoes.map(q => ({ label: `${q.borrower} (${q.data})`, valor: q.valor })), layout: "vertical", margin: { left: 10, right: 20, top: 5, bottom: 5 } },
+                        React.createElement(BarChart, { data: quitacoes.map(q => ({ label: `${q.borrower} (${exibirData(q.data)})`, valor: q.valor })), layout: "vertical", margin: { left: 10, right: 20, top: 5, bottom: 5 } },
                             React.createElement(CartesianGrid, { strokeDasharray: "3 3", stroke: C.cardBorder, horizontal: false }),
                             React.createElement(XAxis, { type: "number", tickFormatter: v => formatBRL(v), tick: { fontSize: 11, fill: C.textMuted } }),
                             React.createElement(YAxis, { type: "category", dataKey: "label", width: 130, tick: { fontSize: 11, fill: C.textDark } }),
@@ -851,7 +851,7 @@ function XJuros() {
                             " ",
                             React.createElement("span", { style: { color: C.textMuted } },
                                 "(",
-                                q.data,
+                                exibirData(q.data),
                                 ")")),
                         React.createElement("span", { className: "tab font-medium" },
                             formatBRL(q.valor),
@@ -913,13 +913,13 @@ function XJuros() {
                                     b.endereco),
                                 b.vencimento && React.createElement("div", { className: "flex items-center gap-1" },
                                     "Vencimento: ",
-                                    b.vencimento,
+                                    exibirData(b.vencimento),
                                     " ",
                                     b.alarmeAtivo && React.createElement(Bell, { size: 11, color: C.goldText })))),
                             b.observacoes && React.createElement("div", { className: "text-xs mb-2 px-2 py-1.5 rounded-lg", style: { background: C.goldBg, color: C.goldText } }, b.observacoes),
                             b.atrasado && b.atrasadoDesde && React.createElement("div", { className: "text-xs mb-2 px-2 py-1.5 rounded-lg", style: { background: C.warnBg, color: C.warn } },
                                 "Atrasado desde ",
-                                b.atrasadoDesde),
+                                exibirData(b.atrasadoDesde)),
                             React.createElement("div", { className: "rounded-lg overflow-hidden", style: { border: `1px solid ${C.cardBorder}` } },
                                 b.loans.length === 0 && React.createElement("div", { className: "text-sm py-2 px-2", style: { color: C.textMuted } }, "Nenhum empr\u00E9stimo registrado."),
                                 b.loans.map((l, i) => {
@@ -947,14 +947,14 @@ function XJuros() {
                                         React.createElement("div", { className: "flex items-center gap-2 mt-1 flex-wrap" },
                                             React.createElement("span", { className: "text-xs", style: { color: C.textMuted } },
                                                 "Pego em ",
-                                                l.date),
+                                                exibirData(l.date)),
                                             React.createElement("span", { className: "text-xs px-1.5 py-0.5 rounded-full", style: { background: st.bg, color: st.color } }, st.label),
                                             l.status === 'encerrado' && l.closedDate && React.createElement("span", { className: "text-xs", style: { color: C.textMuted } },
                                                 "\u00B7 Quitado em ",
-                                                l.closedDate),
+                                                exibirData(l.closedDate)),
                                             l.status === 'atrasado' && l.pagoAteMes && React.createElement("span", { className: "text-xs", style: { color: C.textMuted } },
                                                 "\u00B7 Pago at\u00E9 ",
-                                                MESES[Number(l.pagoAteMes)]),
+                                                MESES[Number(l.pagoAteMes)], "/", anoPagoAte(l)),
                                             hasHistory && React.createElement("button", { onClick: () => toggleHistory(l.id), className: "text-xs flex items-center gap-0.5", style: { color: C.goldText } },
                                                 React.createElement(History, { size: 11 }),
                                                 " hist\u00F3rico")),
@@ -978,7 +978,7 @@ function XJuros() {
                                         })(),
                                         l.note && React.createElement("div", { className: "text-xs mt-1", style: { color: C.textMuted } }, l.note),
                                         hasHistory && histOpen && (React.createElement("div", { className: "mt-2 pl-2 space-y-1", style: { borderLeft: `2px solid ${C.cardBorder}` } }, l.history.map((h, hi) => (React.createElement("div", { key: hi, className: "text-xs", style: { color: C.textMuted } },
-                                            React.createElement("span", { className: "tab font-medium", style: { color: C.textDark } }, h.date),
+                                            React.createElement("span", { className: "tab font-medium", style: { color: C.textDark } }, exibirData(h.date)),
                                             " \u2014 ",
                                             formatBRL(h.principal),
                                             " = ",
@@ -1125,7 +1125,7 @@ function PaymentCalendar({ borrowers, cursor, setCursor, checkins, onDayClick })
 }
 function DayDetailModal({ date, entries, checkins, onToggle, onClose, saveError, lastError }) {
     const dateStr = `${date.y}-${pad2(date.m + 1)}-${pad2(date.d)}`;
-    return (React.createElement(ModalShell, { title: `${date.d} de ${MESES[date.m + 1]}`, onClose: onClose },
+    return (React.createElement(ModalShell, { title: `${date.d} de ${MESES[date.m + 1]} de ${date.y}`, onClose: onClose },
         saveError && (React.createElement("div", { className: "mb-3 px-2 py-2 rounded-lg text-xs", style: { background: C.warnBg, color: C.warn } },
             "N\u00E3o consegui salvar no armazenamento agora.",
             lastError && React.createElement("div", { className: "mt-1 opacity-80" },
@@ -1277,7 +1277,7 @@ function AddLoanModal({ onClose, onSave }) {
                 onSave({ principal: parseAmount(principal), interest: parseAmount(interest), date: date.trim(), status, closedDate: closedDate.trim(), pagoAteMes: pagoAteMes.trim(), note: note.trim() });
             }
             else {
-                onSave({ principal: p, interest: Math.round(primeiroJuro * 100) / 100, taxaMensal: tx, date: date.trim(), status, closedDate: '', pagoAteMes: '', parcelas: n, parcelaValor: Math.round(parcelaValor * 100) / 100, note: note.trim() || `Parcelado em ${n}x de ${formatBRL2(parcelaValor)} (Tabela Price, juro sobre o saldo)` });
+                onSave({ principal: p, interest: Math.round(primeiroJuro * 100) / 100, taxaMensal: tx, date: date.trim(), status, closedDate: '', pagoAteMes: '', parcelas: n, parcelaValor: Math.round(parcelaValor * 100) / 100, parcelasPagas: 0, note: note.trim() || `Parcelado em ${n}x de ${formatBRL2(parcelaValor)} (Tabela Price, juro sobre o saldo)` });
             }
         }
         catch (e) {
@@ -1344,7 +1344,7 @@ function EditLoanModal({ loan, onClose, onSave }) {
     const [date, setDate] = useState(loan.date);
     const [status, setStatus] = useState(loan.status);
     const [closedDate, setClosedDate] = useState(loan.closedDate || '');
-    const [pagoAteMes, setPagoAteMes] = useState(loan.pagoAteMes != null ? String(loan.pagoAteMes) : '');
+    const [pagoAteMes, setPagoAteMes] = useState(loan.pagoAteMes != null ? String(loan.pagoAteMes) : ''); const [parcelasPagas, setParcelasPagas] = useState(loan.parcelasPagas != null ? String(loan.parcelasPagas) : '');
     const [note, setNote] = useState(loan.note || '');
     return (React.createElement(ModalShell, { title: "Editar empr\u00E9stimo", onClose: onClose },
         React.createElement(Field, { label: "Valor emprestado (R$)" },
@@ -1359,9 +1359,9 @@ function EditLoanModal({ loan, onClose, onSave }) {
             React.createElement("input", { value: closedDate, onChange: e => setClosedDate(e.target.value), className: "w-full px-3 py-2 rounded-lg text-sm outline-none", style: inputStyle, placeholder: "02/06" })),
         status === 'atrasado' && React.createElement(Field, { label: "Pago at\u00E9 o m\u00EAs (1-12, deixe vazio se nunca pagou)" },
             React.createElement("input", { inputMode: "numeric", value: pagoAteMes, onChange: e => setPagoAteMes(e.target.value), className: "w-full px-3 py-2 rounded-lg text-sm outline-none", style: inputStyle, placeholder: "Ex: 6" })),
-        React.createElement(Field, { label: "Observa\u00E7\u00E3o" },
+        loan.parcelas && React.createElement(Field, { label: "Parcelas pagas" }, React.createElement("input", { inputMode: "numeric", value: parcelasPagas, onChange: e => setParcelasPagas(e.target.value), className: "w-full px-3 py-2 rounded-lg text-sm outline-none", style: inputStyle })), React.createElement(Field, { label: "Observa\u00E7\u00E3o" },,
             React.createElement("input", { value: note, onChange: e => setNote(e.target.value), className: "w-full px-3 py-2 rounded-lg text-sm outline-none", style: inputStyle })),
-        React.createElement("button", { onClick: () => onSave({ principal: Number(principal), interest: Number(interest), date: date.trim(), status, closedDate: closedDate.trim(), pagoAteMes: pagoAteMes.trim(), note: note.trim() }), className: "w-full py-2 rounded-lg text-sm font-medium mt-1", style: { background: C.hero, color: '#FFFFFF' } }, "Salvar altera\u00E7\u00F5es")));
+        React.createElement("button", { onClick: () => onSave({ principal: Number(principal), interest: Number(interest), date: date.trim(), status, closedDate: closedDate.trim(), pagoAteMes: pagoAteMes.trim(), parcelasPagas: parcelasPagas.trim() === '' ? '' : Number(parcelasPagas.trim()), note: note.trim() }), className: "w-full py-2 rounded-lg text-sm font-medium mt-1", style: { background: C.hero, color: '#FFFFFF' } }, "Salvar altera\u00E7\u00F5es")));
 }
 function EditProfileModal({ borrower, summary, onClose, onSave }) {
     const [cpfRg, setCpfRg] = useState(borrower.cpfRg);
