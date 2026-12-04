@@ -619,7 +619,7 @@ function waLink(num) {
     return `https://wa.me/${full}`;
 }
 function XJuros() {
-    const currentMonth = new Date().getMonth() + 1;
+        const currentMonth = new Date().getFullYear() * 12 + new Date().getMonth() + 1;
     const currentDay = new Date().getDate();
     const [borrowers, setBorrowers] = useState(null);
     const [saveError, setSaveError] = useState(false);
@@ -726,8 +726,8 @@ function XJuros() {
         return acc;
     }, { capital: 0, juros: 0, recebido: 0 });
     const rentabilidade = totals.capital > 0 ? (totals.juros / totals.capital) * 100 : 0;
-    const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1; const nextMonthYear = currentMonth === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear();
-    const previstoProxMes = nextMonthProjection(borrowers, nextMonth);
+        const nextMonth = (currentMonth % 12) + 1; const nextMonthYear = Math.floor(currentMonth / 12);
+    const previstoProxMes = nextMonthProjection(borrowers, currentMonth + 1);
     const atrasadosCount = borrowers.filter(borrowerHasAtraso).length;
     const ativosCount = borrowers.filter(b => borrowerActive(b, currentMonth) > 0).length;
     const quitacoes = computeQuitacoes(borrowers);
@@ -974,7 +974,7 @@ function XJuros() {
                                                 "/",
                                                 l.parcelas,
                                                 " pagas \u00B7 saldo devedor: ",
-                                                formatBRL(saldo));
+                                                formatBRL2(saldo));
                                         })(),
                                         l.note && React.createElement("div", { className: "text-xs mt-1", style: { color: C.textMuted } }, l.note),
                                         hasHistory && histOpen && (React.createElement("div", { className: "mt-2 pl-2 space-y-1", style: { borderLeft: `2px solid ${C.cardBorder}` } }, l.history.map((h, hi) => (React.createElement("div", { key: hi, className: "text-xs", style: { color: C.textMuted } },
@@ -1009,7 +1009,7 @@ function XJuros() {
                     setConfirmDelete(null);
                 }
             } })),
-        selectedDay && (React.createElement(DayDetailModal, { date: selectedDay, entries: loansDueOnDay(borrowers, selectedDay.d, selectedDay.m + 1), checkins: checkins, saveError: saveError, lastError: lastError, onToggle: (loanId, dateStr, status) => toggleCheckin(loanId, dateStr, status), onClose: () => setSelectedDay(null) }))));
+        selectedDay && (React.createElement(DayDetailModal, { date: selectedDay, entries: loansDueOnDay(borrowers, selectedDay.d, selectedDay.y * 12 + selectedDay.m + 1), checkins: checkins, saveError: saveError, lastError: lastError, onToggle: (loanId, dateStr, status) => toggleCheckin(loanId, dateStr, status), onClose: () => setSelectedDay(null) }))));
 }
 function pad2(n) { return String(n).padStart(2, '0'); }
 function loanFirstDueOk(l, viewedMonth) {
@@ -1074,11 +1074,11 @@ function PaymentCalendar({ borrowers, cursor, setCursor, checkins, onDayClick })
     for (let d = 1; d <= daysInMonth; d++)
         cells.push(d);
     function dayColor(day) {
-        const dueBorrowers = borrowers.filter(b => borrowerDueOnDay(b, day, m + 1));
+        const dueBorrowers = borrowers.filter(b => borrowerDueOnDay(b, day, y * 12 + m + 1));
         if (!dueBorrowers.length)
             return { bg: C.bg, text: C.teal, list: [] };
         const dateStr = `${y}-${pad2(m + 1)}-${pad2(day)}`;
-        const entries = loansDueOnDay(borrowers, day, m + 1);
+        const entries = loansDueOnDay(borrowers, day, y * 12 + m + 1);
         const statuses = entries.map(e => entryStatus(e, dateStr, checkins));
         let bg = C.mintSoft, text = C.teal;
         if (statuses.includes('deve')) {
@@ -1429,3 +1429,301 @@ ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(
 </script>
 </body>
 </html>
+<!-- teste-append -->
+<script>
+// ---- Correções 2027: mês absoluto (ano*12+mês) e saldo de parcelado ----
+// As funções abaixo substituem as versões originais, que usavam só o número do mês (1-12).
+function parseYm(d) {
+    const m = parseMonth(d);
+    if (m == null)
+        return null;
+    return anoDeData(d) * 12 + m;
+}
+function ymYear(ym) { return Math.floor((ym - 1) / 12); }
+function ymMonth(ym) { return ((ym - 1) % 12) + 1; }
+function ymLabel(ym) { return MESES[ymMonth(ym)] + '/' + String(ymYear(ym)).slice(2); }
+function dateKey(d) {
+    if (!d || d === '—')
+        return 99999999;
+    const parts = d.split('/').map(Number);
+    if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1]))
+        return 99999999;
+    return anoDeData(d) * 10000 + parts[1] * 100 + parts[0];
+}
+function loanTimeline(loan) {
+    if (loan.history && loan.history.length) {
+        return [...loan.history].map(h => ({ month: parseYm(h.date), principal: h.principal, interest: h.interest }))
+            .filter(h => h.month != null).sort((a, c) => a.month - c.month);
+    }
+    const m = parseYm(loan.date);
+    return m != null ? [{ month: m, principal: loan.principal, interest: loan.interest }] : [];
+}
+function loanInterestTimeline(loan) {
+    if (loan.history && loan.history.length) {
+        return loan.history.filter(h => !h.noInterestChange)
+            .map(h => ({ month: parseYm(h.effectiveDate || h.date), interest: h.interest }))
+            .filter(h => h.month != null).sort((a, c) => a.month - c.month);
+    }
+    const m = parseYm(loan.date);
+    return m != null ? [{ month: m, interest: loan.interest }] : [];
+}
+function globalMinYm(borrowers) {
+    let min = Infinity;
+    borrowers.forEach(b => b.loans.forEach(l => { const tl = loanTimeline(l); if (tl.length && tl[0].month < min)
+        min = tl[0].month; }));
+    return min === Infinity ? null : min;
+}
+function parcelasRestantesValor(loan, currentMonth) {
+    const n = Number(loan.parcelas) || 0;
+    const valor = Number(loan.parcelaValor) || 0;
+    if (!n || !valor)
+        return null;
+    const pagos = Math.min(installmentsElapsedSimple(loan, currentMonth), n);
+    return Math.max(0, n - pagos) * valor;
+}
+function loanFirstDueOk(l, viewedYm) {
+    const tl = loanTimeline(l);
+    if (!tl.length || viewedYm == null)
+        return true;
+    return viewedYm > tl[0].month;
+}
+function loanStillOwed(l, currentMonth) {
+    if (!isCounted(l.status))
+        return false;
+    if (l.parcelas && Number(l.parcelas) > 0) {
+        const tl = loanTimeline(l);
+        if (tl.length) {
+            const cutoff = parcelasCutoffMonth(l, tl[0].month);
+            if (currentMonth != null && currentMonth > cutoff)
+                return false;
+        }
+    }
+    return true;
+}
+function installmentsElapsedSimple(loan, month) {
+    const tl = loanTimeline(loan);
+    if (!tl.length)
+        return 0;
+    const startMonth = tl[0].month;
+    if (month == null || Number.isNaN(month))
+        return (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') ? Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0) : 0;
+    let raw = month - startMonth;
+    if (loan.status === 'encerrado') {
+        const cm = parseYm(loan.closedDate);
+        raw = Math.min(raw, (cm == null ? startMonth : cm) - startMonth);
+    }
+    else if (loan.status === 'atrasado') {
+        const pm = (loan.pagoAteMes != null && loan.pagoAteMes !== '') ? anoPagoAte(loan) * 12 + Number(loan.pagoAteMes) : startMonth;
+        raw = Math.min(raw, pm - startMonth);
+    }
+    const n = Number(loan.parcelas) || Infinity;
+    var kk = Math.max(0, Math.min(raw, n)); if (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') return Math.min(kk, Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0)); return kk;
+}
+function currentOutstanding(loan, currentMonth) {
+    if (!isCounted(loan.status))
+        return 0;
+    if (loan.taxaMensal) {
+        if (!(loan.parcelas && Number(loan.parcelas) > 0))
+            return loan.principal;
+        const resto = parcelasRestantesValor(loan, currentMonth);
+        if (resto != null)
+            return resto;
+        const n = Number(loan.parcelas) || 1;
+        const k = installmentsElapsedSimple(loan, currentMonth);
+        if (k <= 0)
+            return loan.principal;
+        if (k >= n)
+            return 0;
+        const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
+        return sched[k - 1].balance;
+    }
+    const tl = loanTimeline(loan);
+    if (!tl.length)
+        return 0;
+    const cutoff = parcelasCutoffMonth(loan, tl[0].month);
+    if (currentMonth != null && currentMonth > cutoff)
+        return 0;
+    return loan.principal;
+}
+function currentInterestPortion(loan, currentMonth) {
+    if (!isCounted(loan.status))
+        return 0;
+    if (loan.taxaMensal) {
+        if (!(loan.parcelas && Number(loan.parcelas) > 0))
+            return loan.principal * Number(loan.taxaMensal) / 100;
+        const n = Number(loan.parcelas) || 1;
+        const k = installmentsElapsedSimple(loan, currentMonth);
+        if (k >= n)
+            return 0;
+        const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
+        return sched[k].interest;
+    }
+    return loan.interest;
+}
+</script>
+
+<script>
+function loanInterestProjection(loan, currentMonth, currentDay, actualMonth) {
+    const tl = loanTimeline(loan);
+    if (!tl.length)
+        return { total: 0, perMonth: [] };
+    const itl = loanInterestTimeline(loan);
+    const startMonth = tl[0].month;
+    const dueDay = parseDay(loan.date) || 28;
+    const refMonth = (actualMonth != null ? actualMonth : currentMonth);
+    let endMonth;
+    if (loan.status === 'encerrado')
+        endMonth = parseYm(loan.closedDate) || startMonth;
+    else if (loan.status === 'atrasado')
+        endMonth = (loan.pagoAteMes !== undefined && loan.pagoAteMes !== '' && loan.pagoAteMes != null) ? anoPagoAte(loan) * 12 + Number(loan.pagoAteMes) : startMonth;
+    else if (loan.status === 'renegociado')
+        endMonth = startMonth;
+    else
+        endMonth = currentMonth;
+    if (loan.parcelas && Number(loan.parcelas) > 0)
+        endMonth = Math.min(endMonth, startMonth + Number(loan.parcelas));
+    const perMonth = [];
+    let total = 0;
+    if (loan.taxaMensal && !(loan.parcelas && Number(loan.parcelas) > 0)) {
+        const monthlyInterest = loan.principal * Number(loan.taxaMensal) / 100;
+        for (let m = startMonth + 1; m <= endMonth; m++) {
+            if (loan.status === 'ativo' && m === refMonth && currentDay != null && currentDay < dueDay)
+                continue;
+            perMonth.push({ month: m, valor: monthlyInterest });
+            total += monthlyInterest;
+        }
+        return { total, perMonth };
+    }
+    if (loan.taxaMensal) {
+        const n = Number(loan.parcelas) || 1;
+        const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
+        let k = 0;
+        for (let m = startMonth + 1; m <= endMonth; m++) {
+            if (loan.status === 'ativo' && m === refMonth && currentDay != null && currentDay < dueDay)
+                continue;
+            if (k >= installmentsElapsedSimple(loan, currentMonth))
+                break;
+            const interest = sched[k].interest;
+            perMonth.push({ month: m, valor: interest });
+            total += interest;
+            k++;
+        }
+        return { total, perMonth };
+    }
+    for (let m = startMonth + 1; m <= endMonth; m++) {
+        if (loan.status === 'ativo' && m === refMonth && currentDay != null && currentDay < dueDay)
+            continue;
+        const interest = valueAtMonth(itl, m, 'interest');
+        if (interest != null) {
+            perMonth.push({ month: m, valor: interest });
+            total += interest;
+        }
+    }
+    return { total, perMonth };
+}
+function loanInterestAtMonth(loan, ym) {
+    if (!isCounted(loan.status))
+        return 0;
+    const tl = loanTimeline(loan);
+    if (!tl.length)
+        return 0;
+    const startMonth = tl[0].month;
+    if (ym <= startMonth)
+        return 0;
+    if (loan.taxaMensal && loan.parcelas && Number(loan.parcelas) > 0) {
+        const n = Number(loan.parcelas);
+        const idx = ym - startMonth - 1;
+        if (idx < 0 || idx >= n)
+            return 0;
+        const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
+        return sched[idx] ? sched[idx].interest : 0;
+    }
+    if (loan.taxaMensal)
+        return loan.principal * Number(loan.taxaMensal) / 100;
+    const itl = loanInterestTimeline(loan);
+    if (!itl.length)
+        return 0;
+    const val = valueAtMonth(itl, ym, 'interest');
+    return val == null ? 0 : val;
+}
+function nextMonthProjection(borrowers, nextYm) {
+    let total = 0;
+    borrowers.forEach(b => b.loans.forEach(l => {
+        total += loanInterestAtMonth(l, nextYm);
+    }));
+    return total;
+}
+function capitalSeriesAuto(borrowers, currentYm) {
+    const min = globalMinYm(borrowers);
+    if (min == null)
+        return [];
+    const out = [];
+    for (let m = min; m <= currentYm + 2; m++) {
+        let total = 0;
+        borrowers.forEach(b => b.loans.forEach(l => {
+            if (l.status === 'renegociado')
+                return;
+            if (!isCounted(l.status) && l.status !== 'encerrado')
+                return;
+            const tl = loanTimeline(l);
+            if (!tl.length)
+                return;
+            const startMonth = tl[0].month;
+            if (startMonth > m)
+                return;
+            if (l.status === 'encerrado') {
+                const endMonth = parseYm(l.closedDate) || startMonth;
+                if (m > endMonth)
+                    return;
+            }
+            if (l.taxaMensal) {
+                if (!(l.parcelas && Number(l.parcelas) > 0)) {
+                    total += l.principal;
+                    return;
+                }
+                const resto = parcelasRestantesValor(l, m);
+                if (resto != null) {
+                    total += resto;
+                    return;
+                }
+                const n = Number(l.parcelas) || 1;
+                const k = installmentsElapsedSimple(l, m);
+                const bal = k <= 0 ? l.principal : (k >= n ? 0 : amortizationSchedule(l.principal, Number(l.taxaMensal), n)[k - 1].balance);
+                total += bal;
+                return;
+            }
+            const principalAt = valueAtMonth(tl, m, 'principal');
+            if (principalAt == null)
+                return;
+            const cutoff = parcelasCutoffMonth(l, startMonth);
+            if (m > cutoff)
+                return;
+            total += principalAt;
+        }));
+        out.push({ month: ymLabel(m), valor: total });
+    }
+    return out;
+}
+function jurosSeriesAuto(borrowers, currentYm, currentDay) {
+    const min = globalMinYm(borrowers);
+    if (min == null)
+        return [];
+    const horizon = currentYm + 2;
+    const monthly = {};
+    for (let m = min; m <= horizon; m++)
+        monthly[m] = 0;
+    borrowers.forEach(b => b.loans.forEach(l => {
+        const { perMonth } = loanInterestProjection(l, horizon, currentDay, currentYm);
+        perMonth.forEach(pm => { if (monthly[pm.month] != null)
+            monthly[pm.month] += pm.valor; });
+    }));
+    let acc = 0;
+    const out = [];
+    for (let m = min; m <= horizon; m++) {
+        acc += monthly[m];
+        out.push({ month: ymLabel(m), mes: monthly[m], acumulado: acc });
+    }
+    return out;
+}
+root.render(React.createElement(XJuros));
+</script>
