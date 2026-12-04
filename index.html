@@ -1182,38 +1182,6 @@ function DayEntryRow({ entry, dateStr, checkins, onToggle }) {
         value.trim() !== '' && Number.isNaN(parseAmount(value)) && React.createElement("div", { className: "text-[11px] mt-1", style: { color: C.warn } }, "Valor inv\u00E1lido \u2014 use s\u00F3 n\u00FAmeros (ex: 50,50)."),
         value.trim() === '' && React.createElement("div", { className: "text-[11px] mt-1", style: { color: C.textMuted } }, "Digite um valor antes de salvar.")));
 }
-function StorageDiagnostic() {
-    const [result, setResult] = useState(null);
-    const [running, setRunning] = useState(false);
-    async function runTest() {
-        setRunning(true);
-        const log = [];
-        const testKey = 'x-juros-diagnostico';
-        const testValue = 'teste-' + Date.now();
-        try {
-            log.push('1) Escrevendo valor de teste...');
-            const setRes = await window.storage.set(testKey, testValue, false);
-            log.push('   Resultado do set(): ' + JSON.stringify(setRes));
-            log.push('2) Lendo de volta...');
-            const getRes = await window.storage.get(testKey, false);
-            log.push('   Resultado do get(): ' + JSON.stringify(getRes));
-            if (getRes && getRes.value === testValue)
-                log.push('✅ FUNCIONOU: escreveu e leu o mesmo valor.');
-            else
-                log.push('❌ PROBLEMA: o valor lido não bate com o escrito.');
-        }
-        catch (e) {
-            log.push('❌ ERRO durante o teste: ' + String((e && e.message) || e));
-        }
-        setResult(log.join('\n'));
-        setRunning(false);
-    }
-    return (React.createElement("div", { className: "mb-4 rounded-xl p-3", style: { background: C.card, border: `1px solid ${C.cardBorder}` } },
-        React.createElement("div", { className: "flex items-center justify-between" },
-            React.createElement("span", { className: "text-sm font-medium", style: { color: C.textDark } }, "Diagn\u00F3stico de armazenamento"),
-            React.createElement("button", { onClick: runTest, disabled: running, className: "text-xs px-3 py-1.5 rounded-full font-medium disabled:opacity-50", style: { background: C.hero, color: '#FFFFFF' } }, running ? 'Testando...' : 'Testar agora')),
-        result && React.createElement("pre", { className: "text-[11px] mt-2 whitespace-pre-wrap", style: { color: C.textMuted, fontFamily: 'monospace' } }, result)));
-}
 function SummaryTile({ icon, label, value, accent }) {
     return (React.createElement("div", { className: "rounded-xl px-3 py-3", style: { background: C.card, border: `1px solid ${C.cardBorder}` } },
         React.createElement("div", { className: "flex items-center gap-1.5 text-xs mb-1", style: { color: C.textMuted } },
