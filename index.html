@@ -621,6 +621,80 @@ function waLink(num) {
     const full = digits.length <= 11 ? '55' + digits : digits;
     return `https://wa.me/${full}`;
 }
+// ---- Aba "Evolução do Capital" — simulador de juros compostos (X juros) ----
+// Regra: empresta-se só o juros recebido. Juros líquido do mês =
+//   capital × taxa × (1 − inadimplência). Capital do mês seguinte = capital + juros líquido.
+// Valores iniciais vêm do próprio app (capital na rua e taxa média). A inadimplência
+// inicial é 5,46% (R$ 2.760 não recebidos de R$ 50.545, print de 04/12/2026).
+// Não altera nenhum empréstimo, não clica em "Receber", não apaga nada.
+// Para usar em outra cópia do app (Lovable / AI Studio): cole esta função antes de
+// function XJuros() e cole o bloco "EvolucaoCapital — botão + seção" no return do XJuros,
+// logo depois do bloco dos Gráficos e antes do botão "Calendário de vencimentos".
+// É preciso ainda: const [showEvolucao, setShowEvolucao] = useState(false); no XJuros.
+function EvolucaoCapital(props) {
+    const [capital, setCapital] = useState(props.capitalInicial || 246795);
+    const [taxa, setTaxa] = useState(props.taxaInicial || 6.94);
+    const [inad, setInad] = useState(5.46);
+    const [periodo, setPeriodo] = useState(36);
+    const taxaLiq = (taxa / 100) * (1 - inad / 100);
+    const rows = [];
+    let cap = capital;
+    for (let m = 1; m <= periodo; m++) {
+        const juros = cap * taxaLiq;
+        const fim = cap + juros;
+        rows.push({ mes: m, inicio: cap, juros: juros, fim: fim });
+        cap = fim;
+    }
+    const finalCap = rows.length ? rows[rows.length - 1].fim : capital;
+    const ultimoJuros = rows.length ? rows[rows.length - 1].juros : 0;
+    const totalJuros = finalCap - capital;
+    const chartData = rows.map(r => ({ mes: 'M' + r.mes, capital: Math.round(r.fim), juros: Math.round(r.juros) }));
+    return React.createElement("div", { className: "mb-6 rounded-xl p-3", style: { background: C.card, border: `1px solid ${C.cardBorder}` } },
+        React.createElement("p", { className: "text-xs mb-3", style: { color: C.textMuted } },
+            "Simulação: só o juros que entra é emprestado de novo. Juros líquido = capital × taxa × (1 − inadimplência). Não muda seus empréstimos."),
+        React.createElement("div", { className: "grid grid-cols-3 gap-2 mb-3" },
+            React.createElement("label", { className: "block" },
+                React.createElement("span", { className: "text-[11px] font-medium", style: { color: C.textMuted } }, "Capital na rua (R$)"),
+                React.createElement("input", { type: "number", min: 0, step: 100, value: capital, onChange: e => setCapital(Number(e.target.value) || 0), className: "w-full mt-1 px-2 py-1.5 rounded-lg text-sm tab", style: { border: `1px solid ${C.cardBorder}`, background: C.bg } })),
+            React.createElement("label", { className: "block" },
+                React.createElement("span", { className: "text-[11px] font-medium", style: { color: C.textMuted } }, "Taxa (% a.m.)"),
+                React.createElement("input", { type: "number", min: 0, step: 0.01, value: taxa, onChange: e => setTaxa(Number(e.target.value) || 0), className: "w-full mt-1 px-2 py-1.5 rounded-lg text-sm tab", style: { border: `1px solid ${C.cardBorder}`, background: C.bg } })),
+            React.createElement("label", { className: "block" },
+                React.createElement("span", { className: "text-[11px] font-medium", style: { color: C.textMuted } }, "Inadimplência (% dos juros)"),
+                React.createElement("input", { type: "number", min: 0, max: 100, step: 0.01, value: inad, onChange: e => setInad(Number(e.target.value) || 0), className: "w-full mt-1 px-2 py-1.5 rounded-lg text-sm tab", style: { border: `1px solid ${C.cardBorder}`, background: C.bg } }))),
+        React.createElement("div", { className: "flex gap-1.5 mb-3 flex-wrap" }, [[12, '1 ano'], [36, '3 anos'], [60, '5 anos'], [120, '10 anos']].map(([n, label]) => (React.createElement("button", { key: n, onClick: () => setPeriodo(n), className: "text-xs px-2 py-1 rounded-full", style: { background: periodo === n ? C.hero : C.mintSoft, color: periodo === n ? '#FFFFFF' : C.teal } }, label)))),
+        React.createElement("div", { className: "grid grid-cols-3 gap-2 mb-3 text-center" },
+            React.createElement("div", { className: "rounded-lg px-1 py-2", style: { background: C.mintSoft } },
+                React.createElement("div", { className: "text-[10px] uppercase", style: { color: C.textMuted } }, "Capital no fim"),
+                React.createElement("div", { className: "text-sm font-bold tab", style: { color: C.textDark } }, formatBRL(finalCap))),
+            React.createElement("div", { className: "rounded-lg px-1 py-2", style: { background: C.mintSoft } },
+                React.createElement("div", { className: "text-[10px] uppercase", style: { color: C.textMuted } }, "Juros no último mês"),
+                React.createElement("div", { className: "text-sm font-bold tab", style: { color: C.textDark } }, formatBRL(ultimoJuros))),
+            React.createElement("div", { className: "rounded-lg px-1 py-2", style: { background: C.mintSoft } },
+                React.createElement("div", { className: "text-[10px] uppercase", style: { color: C.textMuted } }, "Juros no período"),
+                React.createElement("div", { className: "text-sm font-bold tab", style: { color: C.textDark } }, formatBRL(totalJuros)))),
+        React.createElement(ResponsiveContainer, { width: "100%", height: 220 },
+            React.createElement(AreaChart, { data: chartData, margin: { left: -15, right: 10, top: 5, bottom: 0 } },
+                React.createElement(CartesianGrid, { strokeDasharray: "3 3", stroke: C.cardBorder }),
+                React.createElement(XAxis, { dataKey: "mes", tick: { fontSize: 11, fill: C.textMuted } }),
+                React.createElement(YAxis, { tickFormatter: v => formatBRL(v), tick: { fontSize: 10, fill: C.textMuted }, width: 70 }),
+                React.createElement(Tooltip, { formatter: (v, n) => [formatBRL(v), n === 'capital' ? 'Capital na rua' : 'Juros do mês'], contentStyle: { background: '#FFFFFF', border: `1px solid ${C.cardBorder}`, borderRadius: 6, fontSize: 12 } }),
+                React.createElement(Area, { type: "monotone", dataKey: "capital", stroke: C.teal, fill: C.mintSoft }))),
+        React.createElement("div", { className: "mt-3 rounded-lg overflow-hidden", style: { border: `1px solid ${C.cardBorder}`, maxHeight: 320, overflowY: 'auto' } },
+            React.createElement("table", { className: "w-full text-xs" },
+                React.createElement("thead", null,
+                    React.createElement("tr", { style: { background: C.bg, color: C.textMuted } },
+                        React.createElement("th", { className: "text-left px-2 py-1.5" }, "Mês"),
+                        React.createElement("th", { className: "text-right px-2 py-1.5" }, "Capital no início"),
+                        React.createElement("th", { className: "text-right px-2 py-1.5" }, "Juros recebidos"),
+                        React.createElement("th", { className: "text-right px-2 py-1.5" }, "Capital no fim"))),
+                React.createElement("tbody", null, rows.map(r => (React.createElement("tr", { key: r.mes, className: "ruled" },
+                    React.createElement("td", { className: "px-2 py-1 tab" }, "Mês " + r.mes),
+                    React.createElement("td", { className: "text-right px-2 py-1 tab" }, formatBRL(r.inicio)),
+                    React.createElement("td", { className: "text-right px-2 py-1 tab", style: { color: C.teal } }, formatBRL(r.juros)),
+                    React.createElement("td", { className: "text-right px-2 py-1 tab font-medium" }, formatBRL(r.fim)))))))));
+}
+
 function XJuros() {
         const currentMonth = new Date().getFullYear() * 12 + new Date().getMonth() + 1;
     const currentDay = new Date().getDate();
@@ -635,6 +709,7 @@ function XJuros() {
     const [editingProfile, setEditingProfile] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [showChart, setShowChart] = useState(false);
+    const [showEvolucao, setShowEvolucao] = useState(false);
     const [chartTab, setChartTab] = useState('capital');
     const [showCalendar, setShowCalendar] = useState(false);
     const [calCursor, setCalCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
@@ -863,6 +938,12 @@ function XJuros() {
                                 "\u00B7 ",
                                 q.pct.toFixed(0),
                                 "% a.m."))))))))))),
+                        React.createElement("button", { onClick: () => setShowEvolucao(s => !s), className: "w-full flex items-center justify-between px-3 py-3 rounded-xl mb-2", style: { background: C.card, border: `1px solid ${C.cardBorder}` } },
+                React.createElement("div", { className: "flex items-center gap-2 text-sm font-medium", style: { color: C.textDark } },
+                    React.createElement(TrendingUp, { size: 16 }),
+                    " Evolução do Capital"),
+                showEvolucao ? React.createElement(ChevronUp, { size: 16, color: C.textMuted }) : React.createElement(ChevronDown, { size: 16, color: C.textMuted })),
+            showEvolucao && React.createElement(EvolucaoCapital, { capitalInicial: totals.capital, taxaInicial: Number(rentabilidade.toFixed(2)) }),
             React.createElement("button", { onClick: () => setShowCalendar(s => !s), className: "w-full flex items-center justify-between px-3 py-3 rounded-xl mb-2", style: { background: C.card, border: `1px solid ${C.cardBorder}` } },
                 React.createElement("div", { className: "flex items-center gap-2 text-sm font-medium", style: { color: C.textDark } },
                     React.createElement(CalendarDays, { size: 16 }),
