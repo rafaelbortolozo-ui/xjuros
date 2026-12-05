@@ -349,6 +349,11 @@ function capitalSeriesAuto(borrowers, currentMonth) {
             if (startMonth > m)
                 return;
             if (l.taxaMensal) {
+                const resto = parcelasRestantesValor(l, m);
+                if (resto != null) {
+                    total += resto;
+                    return;
+                }
                 const n = Number(l.parcelas) || 1;
                 const k = installmentsElapsedSimple(l, m);
                 const bal = k <= 0 ? l.principal : (k >= n ? 0 : amortizationSchedule(l.principal, Number(l.taxaMensal), n)[k - 1].balance);
@@ -1580,6 +1585,9 @@ function currentOutstanding(loan, currentMonth) {
     if (loan.taxaMensal) {
         if (!(loan.parcelas && Number(loan.parcelas) > 0))
             return loan.principal;
+        const resto = parcelasRestantesValor(loan, currentMonth);
+        if (resto != null)
+            return resto;
         const n = Number(loan.parcelas) || 1;
         const k = installmentsElapsedSimple(loan, currentMonth);
         if (k <= 0)
