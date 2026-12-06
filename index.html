@@ -546,7 +546,7 @@ const initialData = [
     { id: 'l2', principal: 5000, interest: 500, date: '03/10/2026', status: 'ativo', note: '' },
   ] },
   { id: 'b20', name: 'Jonathan', tag: 'bocão segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 26, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
-    { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, parcelasPagas: 2, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.095.' },
+    { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, parcelasPagas: 2, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.261,88.' },
   ] },
   { id: 'b21', name: 'Marquinhos', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros: metade no dia 5 e outra metade no dia 20.', loans: [
     { id: 'l1', principal: 500, interest: 50, date: '03/10/2026', status: 'ativo', note: '' },
@@ -1692,7 +1692,7 @@ function loanInterestAtMonth(loan, ym) {
         return 0;
     if (loan.taxaMensal && loan.parcelas && Number(loan.parcelas) > 0) {
         const n = Number(loan.parcelas);
-            const idx = ym - startMonth;
+            const idx = ym - startMonth - 1;
         if (idx < 0 || idx >= n)
             return 0;
         const sched = amortizationSchedule(loan.principal, Number(loan.taxaMensal), n);
