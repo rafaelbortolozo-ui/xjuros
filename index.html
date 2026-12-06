@@ -202,7 +202,37 @@ function amortizationSchedule(principal, ratePct, n) {
     }
     return rows;
 }
-function installmentsElapsedSimple(loan, month) {
+function parcelaVencimento(loan, k) {
+      const dia = parseDay(loan.date);
+      const mes = parseMonth(loan.date);
+      const ano = anoDeData(loan.date);
+      if (dia == null || mes == null || !ano)
+                return null;
+      const total = ano * 12 + mes + k;
+      const a = Math.floor((total - 1) / 12);
+      const m = ((total - 1) % 12) + 1;
+      const dim = new Date(a, m, 0).getDate();
+      return new Date(a, m - 1, Math.min(dia, dim));
+}
+  function parcelasPagasEfetivas(loan, hoje) {
+        const manual = (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') ? Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0) : 0;
+        const n = Number(loan.parcelas) || 0;
+        if (!n || loan.status === 'atrasado')
+                  return manual;
+        const t = hoje instanceof Date ? hoje : new Date();
+        const ref = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+        let porData = 0;
+        for (let k = 1; k <= n; k++) {
+                  const venc = parcelaVencimento(loan, k);
+                  if (venc && venc <= ref)
+                                porData = k;
+                  else
+                                break;
+        }
+        return Math.min(n, Math.max(manual, porData));
+  }
+  
+  function installmentsElapsedSimple(loan, month) {
     const tl = loanTimeline(loan);
     if (!tl.length)
         return 0;
@@ -217,7 +247,10 @@ function installmentsElapsedSimple(loan, month) {
         raw = Math.min(raw, pm - startMonth);
     }
     const n = Number(loan.parcelas) || Infinity;
-    var kk = Math.max(0, Math.min(raw, n)); if (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') return Math.min(kk, Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0)); return kk;
+    var kk = Math.max(0, Math.min(raw, n));
+      if (!(loan.parcelas && Number(loan.parcelas) > 0))
+                return kk;
+      return Math.min(kk, parcelasPagasEfetivas(loan));
 }
 function currentOutstanding(loan, currentMonth) {
     if (!isCounted(loan.status))
@@ -441,7 +474,7 @@ function computeQuitacoes(borrowers) {
 }
 function borrowerActive(b, currentMonth) { return b.loans.reduce((s, l) => s + currentOutstanding(l, currentMonth), 0); }
 function borrowerJuros(b) { return b.loans.reduce((s, l) => s + (isCounted(l.status) ? l.interest : 0), 0); }
-function borrowerRecebido(b, currentMonth, currentDay) { return b.loans.reduce((s, l) => s + loanInterestProjection(l, currentMonth, currentDay).total, 0); }
+function borrowerRecebido(b, currentMonth, currentDay) { return b.loans.reduce((s, l) => s + loanInterestProjection(l, currentMonth, currentDay, undefined, b).total, 0); }
 function borrowerHasAtraso(b) { return b.atrasado || b.loans.some(l => l.status === 'atrasado'); }
 const initialData = [
   { id: 'b1', name: 'Negão da água', tag: '', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 5, vencimento: '', alarmeAtivo: false, atrasado: true, atrasadoDesde: '05/07/2026', observacoes: '', loans: [
@@ -807,7 +840,7 @@ function XJuros() {
                 acc.capital += currentOutstanding(l, currentMonth);
                 acc.juros += currentInterestPortion(l, currentMonth);
             }
-            acc.recebido += loanInterestProjection(l, currentMonth, currentDay).total;
+            acc.recebido += loanInterestProjection(l, currentMonth, currentDay, undefined, b).total;
         });
         return acc;
     }, { capital: 0, juros: 0, recebido: 0 });
@@ -1019,7 +1052,7 @@ function XJuros() {
                                     const rate = l.principal > 0 ? (l.interest / l.principal) * 100 : 0;
                                     const hasHistory = l.history && l.history.length > 0;
                                     const histOpen = !!historyOpen[l.id];
-                                    const proj = loanInterestProjection(l, currentMonth, currentDay);
+                                    const proj = loanInterestProjection(l, currentMonth, currentDay, undefined, b);
                                     return (React.createElement("div", { key: l.id, className: `px-2 py-2 ${i < b.loans.length - 1 ? 'ruled' : ''}` },
                                         React.createElement("div", { className: "flex items-center justify-between" },
                                             React.createElement("div", { className: "tab text-sm" },
@@ -1122,13 +1155,15 @@ function loansDueOnDay(borrowers, day, viewedMonth) {
             if (Number(b.diaPagamento) === day) {
                 const interest = borrowerJuros(b);
                 if (interest > 0)
-                    out.push({ borrowerId: b.id, borrowerName: b.name, loanId: `fixo_${b.id}`, principal: borrowerActive(b, undefined), interest, alarmeAtivo: b.alarmeAtivo, fixo: true });
+                    out.push({ borrowerId: b.id, borrowerName: b.name, loanId: `fixo_${b.id}`, principal: borrowerActive(b, undefined), interest, alarmeAtivo: b.alarmeAtivo, fixo: true, atrasado: !!b.atrasado, parcelado: false });
+              
             }
             return;
         }
         b.loans.forEach(l => {
             if (isCounted(l.status) && parseDay(l.date) === day && loanFirstDueOk(l, viewedMonth)) {
-                out.push({ borrowerId: b.id, borrowerName: b.name, loanId: l.id, principal: l.principal, interest: l.interest, alarmeAtivo: b.alarmeAtivo });
+                                const ehParcelado = !!(l.parcelas && Number(l.parcelas) > 0);
+              out.push({ borrowerId: b.id, borrowerName: b.name, loanId: l.id, principal: l.principal, interest: l.interest, valorDevido: ehParcelado && l.parcelaValor ? Number(l.parcelaValor) : l.interest, parcelaValor: l.parcelaValor || null, atrasado: !!(b.atrasado || l.status === 'atrasado'), parcelado: ehParcelado, alarmeAtivo: b.alarmeAtivo });
             }
         });
     });
@@ -1143,13 +1178,30 @@ function parseAmount(str) {
     const n = Number(t.replace(',', '.'));
     return Number.isNaN(n) ? NaN : n;
 }
-function entryStatus(entry, dateStr, checkins) {
+function isAutoRecebido(entry, dateStr) {
+      if (!entry || entry.atrasado)
+                return false;
+      const p = String(dateStr || '').split('-');
+      if (p.length !== 3)
+                return false;
+      const venc = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      if (Number.isNaN(venc.getTime()))
+                return false;
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      return venc <= hoje;
+}
+  
+  function entryStatus(entry, dateStr, checkins) {
     const paid = checkins[`${entry.loanId}__${dateStr}`];
+        const devido = entry.valorDevido != null ? entry.valorDevido : entry.interest;
+  
     if (paid === undefined || paid === null)
-        return 'pendente';
+        return isAutoRecebido(entry, dateStr) ? 'pago' : 'pendente';
+  
     if (paid <= 0)
         return 'deve';
-    if (paid < entry.interest)
+    if (paid < devido)
         return 'parcial';
     return 'pago';
 }
@@ -1197,7 +1249,7 @@ function PaymentCalendar({ borrowers, cursor, setCursor, checkins, onDayClick })
                 y),
             React.createElement("button", { onClick: () => setCursor(c => { const nm = c.m + 1; return nm > 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: nm }; }) },
                 React.createElement(ChevronRight, { size: 16, color: C.textMuted }))),
-        React.createElement("p", { className: "text-[11px] mb-2", style: { color: C.textMuted } }, "Toque num dia para ver quem vence e registrar quanto cada um pagou."),
+        React.createElement("p", { className: "text-[11px] mb-2", style: { color: C.textMuted } }, "Vencimento sem marcação é recebido sozinho no dia do vencimento, inclusive a parcela do parcelado. Toque num dia para ver quem vence, ou marque 'Não pagou' para deixar como atrasado."),
         React.createElement("div", { className: "grid grid-cols-7 gap-1 mb-1" }, WEEKDAYS.map((w, i) => React.createElement("div", { key: i, className: "text-center text-[10px]", style: { color: C.textMuted } }, w))),
         React.createElement("div", { className: "grid grid-cols-7 gap-1" }, cells.map((day, i) => {
             if (day == null)
@@ -1228,12 +1280,15 @@ function DayDetailModal({ date, entries, checkins, onToggle, onClose, saveError,
 function DayEntryRow({ entry, dateStr, checkins, onToggle }) {
     const key = `${entry.loanId}__${dateStr}`;
     const paid = checkins[key];
-    const [value, setValue] = useState(paid != null ? String(paid) : '');
+    const devido = entry.valorDevido != null ? entry.valorDevido : entry.interest;
+      const auto = paid == null && isAutoRecebido(entry, dateStr);
+      const [value, setValue] = useState(paid != null ? String(paid) : (auto ? String(devido) : ''));
+  
     const [saving, setSaving] = useState(false);
     const [justSaved, setJustSaved] = useState(false);
     const status = entryStatus(entry, dateStr, checkins);
-    const falta = paid != null ? Math.max(entry.interest - paid, 0) : entry.interest;
-    const statusLabel = status === 'pago' ? 'Pagou tudo' : status === 'parcial' ? `Pagou parte — falta ${formatBRL(falta)}` : status === 'deve' ? 'Não pagou' : 'Ainda não marcado';
+    const falta = status === 'pago' ? 0 : (paid != null ? Math.max(devido - paid, 0) : devido);
+    const statusLabel = status === 'pago' ? (auto ? 'Pagou tudo · automático no vencimento' : 'Pagou tudo') : status === 'parcial' ? `Pagou parte — falta ${formatBRL(falta)}` : status === 'deve' ? 'Não pagou' : 'Ainda não marcado';
     const statusColor = status === 'pago' ? C.paid : status === 'parcial' ? C.goldText : status === 'deve' ? C.warn : C.textMuted;
     async function handle(amount) {
         setSaving(true);
@@ -1258,14 +1313,14 @@ function DayEntryRow({ entry, dateStr, checkins, onToggle }) {
                 entry.borrowerName,
                 entry.fixo && React.createElement("span", { className: "text-[10px] ml-1", style: { color: C.textMuted } }, "(dia fixo, total)")),
             React.createElement("span", { className: "tab text-sm", style: { color: C.textMuted } },
-                "Juro: ",
-                formatBRL(entry.interest))),
+                entry.parcelado ? "Parcela: " : "Juro: ",
+                formatBRL(devido))),
         React.createElement("div", { className: "text-xs mb-2", style: { color: statusColor } },
             statusLabel,
             saving && React.createElement("span", { style: { color: C.textMuted } }, " \u00B7 salvando..."),
             justSaved && React.createElement("span", { style: { color: C.teal } }, " \u00B7 salvo \u2713")),
         React.createElement("div", { className: "flex gap-1.5 mb-1.5" },
-            React.createElement("button", { onClick: () => { setValue(String(entry.interest)); handle(entry.interest); }, className: "flex-1 text-xs py-1.5 rounded-full font-medium", style: { background: status === 'pago' ? C.paid : C.mintSoft, color: status === 'pago' ? '#FFFFFF' : C.teal } }, "Pagou tudo"),
+            React.createElement("button", { onClick: () => { setValue(String(devido)); handle(devido); }, className: "flex-1 text-xs py-1.5 rounded-full font-medium", style: { background: status === 'pago' ? C.paid : C.mintSoft, color: status === 'pago' ? '#FFFFFF' : C.teal } }, "Pagou tudo"),
             React.createElement("button", { onClick: () => { setValue('0'); handle(0); }, className: "flex-1 text-xs py-1.5 rounded-full font-medium", style: { background: status === 'deve' ? C.warn : C.warnBg, color: status === 'deve' ? '#FFFFFF' : C.warn } }, "N\u00E3o pagou")),
         React.createElement("div", { className: "flex gap-1.5" },
             React.createElement("input", { inputMode: "decimal", value: value, onChange: ev => setValue(ev.target.value), placeholder: "Valor pago parcial (ex: 50 ou 50,50)", className: "flex-1 px-2 py-1.5 rounded-lg text-xs outline-none", style: { background: '#F7FBF9', border: `1px solid ${C.cardBorder}`, color: C.textDark } }),
@@ -1566,7 +1621,7 @@ function installmentsElapsedSimple(loan, month) {
         return 0;
     const startMonth = tl[0].month;
     if (month == null || Number.isNaN(month))
-        return (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') ? Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0) : 0;
+        return parcelasPagasEfetivas(loan);
     let raw = month - startMonth;
     if (loan.status === 'encerrado') {
         const cm = parseYm(loan.closedDate);
@@ -1577,7 +1632,10 @@ function installmentsElapsedSimple(loan, month) {
         raw = Math.min(raw, pm - startMonth);
     }
     const n = Number(loan.parcelas) || Infinity;
-    var kk = Math.max(0, Math.min(raw, n)); if (loan.parcelasPagas !== undefined && loan.parcelasPagas !== null && loan.parcelasPagas !== '') return Math.min(kk, Math.max(0, Math.floor(Number(loan.parcelasPagas)) || 0)); return kk;
+    var kk = Math.max(0, Math.min(raw, n));
+      if (!(loan.parcelas && Number(loan.parcelas) > 0))
+                return kk;
+      return Math.min(kk, parcelasPagasEfetivas(loan));
 }
 function currentOutstanding(loan, currentMonth) {
     if (!isCounted(loan.status))
@@ -1623,7 +1681,7 @@ function currentInterestPortion(loan, currentMonth) {
 </script>
 
 <script>
-function loanInterestProjection(loan, currentMonth, currentDay, actualMonth) {
+function loanInterestProjection(loan, currentMonth, currentDay, actualMonth, borrower) {
     const tl = loanTimeline(loan);
     if (!tl.length)
         return { total: 0, perMonth: [] };
@@ -1640,6 +1698,16 @@ function loanInterestProjection(loan, currentMonth, currentDay, actualMonth) {
         endMonth = startMonth;
     else
         endMonth = currentMonth;
+      // Recebimento automático: quem o usuário marcou como atrasado no cadastro
+      // não recebe automaticamente, mesmo que o empréstimo esteja 'ativo' — o
+      // automático para no mês anterior ao "atrasado desde" (ou não conta nada
+      // se não houver data). Sem essa marcação manual, todo vencimento conta
+      // como recebido no dia do vencimento.
+      if (borrower && borrower.atrasado) {
+                const desdeYm = borrower.atrasadoDesde ? parseYm(borrower.atrasadoDesde) : null;
+                const fimAtraso = desdeYm != null ? desdeYm - 1 : startMonth;
+                endMonth = Math.min(endMonth, fimAtraso);
+      }
     if (loan.parcelas && Number(loan.parcelas) > 0)
         endMonth = Math.min(endMonth, startMonth + Number(loan.parcelas));
     const perMonth = [];
@@ -1768,7 +1836,7 @@ function jurosSeriesAuto(borrowers, currentYm, currentDay) {
     for (let m = min; m <= horizon; m++)
         monthly[m] = 0;
     borrowers.forEach(b => b.loans.forEach(l => {
-        const { perMonth } = loanInterestProjection(l, horizon, currentDay, currentYm);
+        const { perMonth } = loanInterestProjection(l, horizon, currentDay, currentYm, b);
         perMonth.forEach(pm => { if (monthly[pm.month] != null)
             monthly[pm.month] += pm.valor; });
     }));
