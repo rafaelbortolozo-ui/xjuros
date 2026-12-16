@@ -582,7 +582,7 @@ const initialData = [
   { id: 'b20', name: 'Jonathan', tag: 'bocão segurança', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 26, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
     { id: 'l1', principal: 2000, interest: 200, date: '26/09/2026', status: 'ativo', taxaMensal: 10, parcelas: 4, parcelaValor: 630.94, parcelasPagas: 2, note: 'Parcelado em 4x de R$ 630,94. Já pagou 2 parcelas; faltam 2. Saldo R$ 1.261,88.' },
   ] },
-  { id: 'b21', name: 'Marquinhos', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 3, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros: metade no dia 5 e outra metade no dia 20.', loans: [
+  { id: 'b21', name: 'Marquinhos', tag: 'faxina', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 5, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: 'Juros: metade no dia 5 e outra metade no dia 20.', loans: [
     { id: 'l1', principal: 500, interest: 50, date: '03/10/2026', status: 'ativo', note: '' },
     { id: 'l2', principal: 1000, interest: 100, date: '17/10/2026', status: 'ativo', note: '' },
     { id: 'l3', principal: 1000, interest: 100, date: '14/11/2026', status: 'ativo', note: '' },
@@ -634,7 +634,7 @@ const initialData = [
   { id: 'b34', name: 'Grenda', tag: 'brum', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 1, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
     { id: 'l1', principal: 600, interest: 60, date: '01/12/2026', status: 'ativo', note: '' },
   ] },
-  { id: 'b35', name: 'André de Souza', tag: 'propagandista', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 2, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
+  { id: 'b35', name: 'André de Souza', tag: 'propagandista', cpfRg: '', endereco: '', whatsapp: '', diaPagamento: 20, vencimento: '', alarmeAtivo: false, atrasado: false, atrasadoDesde: '', observacoes: '', loans: [
     { id: 'l1', principal: 200, interest: 30, date: '02/12/2026', status: 'encerrado', closedDate: '05/12/2026', note: '15% ao mês.' },
       { id: 'l2', principal: 300, interest: 90, date: '05/12/2026', status: 'ativo', note: 'Vai pagar dia 20/12/2026.' },
   ] },
@@ -1145,7 +1145,45 @@ function loanFirstDueOk(l, viewedMonth) {
         return true;
     return viewedMonth > tl[0].month;
 }
+// Correções confirmadas pelo usuário que valem acima das datas dos
+// empréstimos (a partir de dezembro/2026; viewedMonth = ano*12 + mês):
+// - Marquinhos faxina (b21): juros de R$ 250 em duas metades, R$ 125 no
+//   dia 5 e R$ 125 no dia 20 — nunca nos dias 14/17 dos empréstimos.
+// - Ezequiel feirão (b22): dezembro/2026 já pago (R$ 300 em 05/12/2026);
+//   em dezembro vale um único recebimento de R$ 300 no dia 5, e a partir
+//   de janeiro/2027 volta o vencimento normal pelos empréstimos.
+// - André de Souza (b35): juros de R$ 90 com vencimento no dia 20,
+//   começando em 20/12/2026.
+// Devolve null quando nenhuma correção se aplica à pessoa/mês.
+function correcaoEntries(b, day, viewedMonth) {
+    const DEZ2026 = 2026 * 12 + 12;
+    if (viewedMonth == null || viewedMonth < DEZ2026)
+        return null;
+    const base = { borrowerId: b.id, borrowerName: b.name, principal: borrowerActive(b, undefined), alarmeAtivo: b.alarmeAtivo, fixo: true, atrasado: !!b.atrasado, parcelado: false };
+    if (b.id === 'b21' || b.name === 'Marquinhos') {
+        if (day === 5 || day === 20)
+            return [{ ...base, loanId: `split_${b.id}_${day}`, interest: 125 }];
+        return [];
+    }
+    if (b.id === 'b22' || b.name === 'Ezequiel') {
+        if (viewedMonth !== DEZ2026)
+            return null;
+        if (day === 5)
+            return [{ ...base, loanId: `fixo_${b.id}_dez2026`, interest: 300 }];
+        return [];
+    }
+    if (b.id === 'b35' || b.name === 'André de Souza') {
+        if (day === 20)
+            return [{ ...base, loanId: `fixo_${b.id}_20`, interest: 90 }];
+        return [];
+    }
+    return null;
+}
+
 function borrowerDueOnDay(b, day, viewedMonth) {
+    const correcao = correcaoEntries(b, day, viewedMonth);
+    if (correcao !== null)
+        return correcao.length > 0;
     if (b.diaFixo)
         return Number(b.diaPagamento) === day && borrowerJuros(b) > 0;
     return b.loans.some(l => isCounted(l.status) && parseDay(l.date) === day && loanFirstDueOk(l, viewedMonth));
@@ -1153,6 +1191,11 @@ function borrowerDueOnDay(b, day, viewedMonth) {
 function loansDueOnDay(borrowers, day, viewedMonth) {
     const out = [];
     borrowers.forEach(b => {
+        const correcao = correcaoEntries(b, day, viewedMonth);
+        if (correcao !== null) {
+            correcao.forEach(e => out.push(e));
+            return;
+        }
         if (b.diaFixo) {
             if (Number(b.diaPagamento) === day) {
                 const interest = borrowerJuros(b);
