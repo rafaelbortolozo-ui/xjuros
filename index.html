@@ -1121,6 +1121,7 @@ function XJuros() {
                                     " Novo empr\u00E9stimo"),
                                 React.createElement("button", { onClick: () => setConfirmDelete({ type: 'borrower', borrowerId: b.id, label: b.name }), className: "text-xs", style: { color: C.warn } }, "Remover pessoa"))))));
                 }))),
+        React.createElement("div", { className: "text-center mt-6 mb-2" }, React.createElement("button", { onClick: () => setConfirmDelete({ type: 'reset' }), className: "text-xs underline", style: { color: C.textMuted } }, "Restaurar dados originais")),
         showAddBorrower && React.createElement(AddBorrowerModal, { onClose: () => setShowAddBorrower(false), onSave: addBorrower }),
         addLoanFor && React.createElement(AddLoanModal, { onClose: () => setAddLoanFor(null), onSave: loan => addLoan(addLoanFor, loan) }),
         editingLoan && React.createElement(EditLoanModal, { loan: editingLoan.loan, onClose: () => setEditingLoan(null), onSave: patch => updateLoan(editingLoan.borrowerId, editingLoan.loan.id, patch) }),
